@@ -1,0 +1,72 @@
+<script>
+function analyze(){
+ const SIZE=8, MINES=10;
+ let unknowns=[], idx={}, constraints=[];
+ let minesLeft=MINES;
+
+ for(let i=0;i<SIZE;i++)for(let j=0;j<SIZE;j++){
+  if(flags[i][j]) minesLeft--;
+  if(!visible[i][j] && !flags[i][j]){
+   idx[`${i},${j}`]=unknowns.length;
+   unknowns.push([i,j]);
+  }
+ }
+
+ // construire contraintes
+ for(let i=0;i<SIZE;i++)for(let j=0;j<SIZE;j++){
+  if(visible[i][j] && board[i][j]>0){
+   let vars=[], f=0;
+   neighbors(i,j).forEach(([x,y])=>{
+    if(flags[x][y]) f++;
+    else if(!visible[x][y]) vars.push(idx[`${x},${y}`]);
+   });
+   if(vars.length) constraints.push({vars,sum:board[i][j]-f});
+  }
+ }
+
+ if(unknowns.length>20){
+  document.getElementById("info").innerText="⚠ Frontière trop large pour CSP exact";
+  return;
+ }
+
+ let counts=Array(unknowns.length).fill(0);
+ let total=0;
+
+ function valid(assign){
+  for(let c of constraints){
+   let s=0,u=0;
+   for(let v of c.vars){
+    if(assign[v]===1) s++;
+    else if(assign[v]==null) u++;
+   }
+   if(s>c.sum || s+u<c.sum) return false;
+  }
+  return true;
+ }
+
+ function dfs(i,assign,used){
+  if(used>minesLeft) return;
+  if(i===unknowns.length){
+   total++;
+   assign.forEach((v,k)=>{ if(v) counts[k]++; });
+   return;
+  }
+  assign[i]=0;
+  if(valid(assign)) dfs(i+1,assign,used);
+  assign[i]=1;
+  if(valid(assign)) dfs(i+1,assign,used+1);
+  assign[i]=null;
+ }
+
+ dfs(0,Array(unknowns.length).fill(null),0);
+
+ prob=[...Array(SIZE)].map(()=>Array(SIZE).fill(null));
+ unknowns.forEach(([x,y],i)=>{
+  prob[x][y]= total?counts[i]/total:null;
+ });
+
+ document.getElementById("info").innerText =
+  `🧠 CSP exact — ${total} scénarios analysés`;
+ draw();
+}
+</script>
